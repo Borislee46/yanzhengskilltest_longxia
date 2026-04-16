@@ -1,6 +1,44 @@
 # slider-captcha-solver
 
-先说清楚：**我自己拿来测着玩的，别拿这个去搞别人网站。** 未经授权扫站、撞库、绕过风控那种事别做，出了事自己扛。
+> 免责声明：**我自己拿来测着玩的，别拿这个去搞别人网站！！！** 未经授权扫站、撞库、绕过风控那种事别做，出了事。。。自行负责吧。vibe越来越多了，请尊重古法安全风控和爬（hei）虫（ke）程序猿互相间的君子协议和业界微妙的平衡，感激不尽！
+
+## Demo
+
+|  | 预览（GIF） | 全流程（MP4，从出现验证码到结束） |
+|:--|:------------|:----------------------------------|
+| **滑块** | ![slider demo](docs/slider.gif) | [docs/slider.mp4](docs/slider.mp4) |
+| **大图点箭头** | ![bigimage demo](docs/bigimage.gif) | [docs/bigimage.mp4](docs/bigimage.mp4) |
+
+## 架构
+
+```mermaid
+%%{init: {'theme': 'neutral', 'look': 'handDrawn'}}%%
+flowchart TB
+  subgraph B["浏览器层 · Playwright"]
+    A1["面板就绪 / 截图"]
+    A2["人类化指针移动"]
+    A3["点击或拖拽"]
+    A4["轮询校验 · 失败则重试"]
+  end
+
+  subgraph S["滑块 · slider_solver.py"]
+    S1["灰度 · Canny · 轮廓"]
+    S2["拼图模板匹配 或 左缘轮廓兜底"]
+    S3["缺口 x + 过冲/回拉轨迹"]
+  end
+
+  subgraph G["大图点箭头 · geetest_click_bigimage"]
+    G1["提示条：Otsu · 轮廓 · 箭头方向"]
+    G2["大图：transparent-background 抠图 · PCA 朝向"]
+    G3["匈牙利指派 · 0°/90° 二义性择优"]
+  end
+
+  A1 --> S1
+  A1 --> G1
+  S1 --> S2 --> S3 --> A2
+  G1 --> G2 --> G3 --> A2
+  A2 --> A3 --> A4
+```
 
 ---
 
@@ -28,7 +66,7 @@
 
 脚本：`scripts/geetest_click_bigimage_test.py`，核心在 `geetest_click_bigimage/cv.py`。
 
-老实讲，第一反应很多人或者AI会推 **YOLO**。我也动过心，但一想：标数据烦死，还要搭一套训练流水线，就为了 openclaw 里一个小 skill、用量还不高——**真的值得吗？** 我懒，算了。
+老实讲，第一反应很多人或者AI会推 **YOLO**。我也思考过，但一细想：自己要标一版训练集的图，还要搭一套训练流水线，就为了 openclaw 里一个小 skill、用量还不高——**真的值得吗？** 我懒，算了。
 
 后来蹲 geetest 官网想了想：人家反爬也不是抽象数学课，多半是针对**烂大街的脚本**下菜的。我这边也就是**固定业务、自己登录查数**，case by case 能搞定就行，人家也是case by case做针对性的方案，yolo显然是针对弱结构，高泛用的视觉问题解法，人机验证（至少从geetest官网呈现角度）反倒是强结构，至于泛用不泛用，反正能拦截大部分的就够用。
 
@@ -44,7 +82,7 @@
 
 ---
 
-## 依赖（很多ui是给老板看的，emmm自行删吧）
+## 依赖（很多ui是给老板看的，缓解AI焦虑，emmm自行删吧）
 
 ```bash
 pip install -r scripts/requirements.txt
