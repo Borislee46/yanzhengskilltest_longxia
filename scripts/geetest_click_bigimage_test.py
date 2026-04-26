@@ -3,7 +3,7 @@ import sys
 
 import geetest_click_bigimage.stdio  # noqa: F401
 from openclaw_core.skill_logger import SkillLogger
-from geetest_click_bigimage.browser import apply_page_stealth
+from geetest_click_bigimage.browser import apply_page_stealth, bring_page_to_front
 from geetest_click_bigimage.run_once import run_once
 from playwright.sync_api import sync_playwright
 
@@ -219,8 +219,9 @@ def main() -> None:
         if args.slow_mo == 0:
             args.slow_mo = 40
 
+    no_window = args.no_window or args.visual
     prog = (
-        get_skill_reporter("geetest-click-bigimage", "Geetest Icon Click", domain="captcha", no_window=args.no_window)
+        get_skill_reporter("geetest-click-bigimage", "Geetest Icon Click", domain="captcha", no_window=no_window)
         if get_skill_reporter
         else None
     )
@@ -255,7 +256,7 @@ def main() -> None:
             args=["--disable-blink-features=AutomationControlled"],
         )
         ctx = browser.new_context(
-            viewport={"width": 1360, "height": 900},
+            viewport={"width": 1280, "height": 800},
             user_agent=(
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                 "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -278,6 +279,9 @@ def main() -> None:
             url=args.url,
         )
         page.goto(args.url, wait_until="domcontentloaded", timeout=args.timeout)
+
+        if not args.headless:
+            bring_page_to_front(page, ctx)
 
         ok = False
         last_status = ""

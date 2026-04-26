@@ -1,42 +1,21 @@
 import argparse
-import io
 import os
 import random
 import sys
 import time
 
 from geetest_click_bigimage.browser import (
-    captcha_hud_update,
-    ensure_captcha_hud,
-    inject_cv_preview_for_slider,
-    remove_captcha_hud,
+    bring_page_to_front,
+    ease_out_cubic,
+    sidebar_create,
+    sidebar_destroy,
+    sidebar_update,
 )
+import geetest_click_bigimage.stdio  # noqa: F401  utf-8 stdio setup
 from playwright.sync_api import sync_playwright
 
 from openclaw_core.skill_logger import SkillLogger
 from openclaw_core.utils import get_skill_reporter
-
-
-def _configure_stdio_utf8() -> None:
-    enc = getattr(sys.stdout, "encoding", None) or ""
-    if enc.lower() == "utf-8":
-        return
-    if hasattr(sys.stdout, "buffer"):
-        sys.stdout = io.TextIOWrapper(
-            sys.stdout.buffer, encoding="utf-8", errors="replace", line_buffering=True
-        )
-    if hasattr(sys.stderr, "buffer"):
-        sys.stderr = io.TextIOWrapper(
-            sys.stderr.buffer, encoding="utf-8", errors="replace", line_buffering=True
-        )
-
-
-_configure_stdio_utf8()
-
-
-def ease_out_cubic(t: float) -> float:
-    u = 1.0 - t
-    return 1.0 - u * u * u
 
 
 def gap_x_from_bgr(
@@ -94,17 +73,14 @@ def gap_x_from_bgr(
         prog.preview_image(tmp_path)
         prog.update(45, "分析缺口轮廓", detail=f"轮廓筛选后锁定缺口 X={best_x}", phase="analyzing")
         try:
-            inject_cv_preview_for_slider(
+            sidebar_update(
                 page,
-                selector,
-                preview,
-                f"轮廓 gap_x={best_x}",
-                use_hud=page_hud,
+                preview_bgr=preview,
+                detail=f"轮廓 gap_x={best_x}",
             )
-            page.wait_for_timeout(450 if page_hud else 1000)
         except Exception:
             pass
-        
+
     return int(best_x)
 
 
@@ -207,14 +183,11 @@ def compute_slide_distance_opencv(
                         phase="analyzing",
                     )
                     try:
-                        inject_cv_preview_for_slider(
+                        sidebar_update(
                             page,
-                            captcha_selector,
-                            preview,
-                            f"模板 match={max_val:.2f} gap={gap_x}",
-                            use_hud=page_hud,
+                            preview_bgr=preview,
+                            detail=f"模板 match={max_val:.2f} gap={gap_x}",
                         )
-                        page.wait_for_timeout(450 if page_hud else 1000)
                     except Exception:
                         pass
             elif logger:
@@ -267,7 +240,7 @@ def human_drag(
     if prog:
         prog.update(55, "拟人拖动 [阶段 1: 加速滑过头]", detail=f"超速滑行，预期过冲: +{overshoot:.1f}px", phase="executing")
     if page_hud:
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="拖动 阶段1 过冲",
             detail=f"+{overshoot:.1f}px",
@@ -287,7 +260,7 @@ def human_drag(
     if prog:
         prog.update(70, "拟人拖动 [阶段 2: 停顿与反向修正]", detail="人类反射弧停顿，缓慢回退至绝对缺口坐标...", phase="executing")
     if page_hud:
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="拖动 阶段2 回拉",
             detail="停顿后回拉至缺口",
@@ -308,7 +281,7 @@ def human_drag(
     if prog:
         prog.update(80, "拟人拖动完成", detail="平稳松开鼠标", phase="executing")
     if page_hud:
-        captcha_hud_update(page, title="释放鼠标", detail="mouse up", phase="executing")
+        sidebar_update(page, title="释放鼠标", detail="mouse up", phase="executing")
         
     page.wait_for_timeout(random.randint(60, 150))
     page.mouse.up()
@@ -332,7 +305,7 @@ def run_attempt(
     attempt: int,
     prog=None,
 ) -> bool:
-    use_page_hud = prog is not None and not getattr(args, "no_page_hud", False)
+    use_page_hud = getattr(args, "visual", False)
     logger.info(
         "starting slider attempt",
         stage="attempt_start",
@@ -358,11 +331,10 @@ def run_attempt(
         return False
     anchor_sel = args.captcha_selector or args.track_selector
     if use_page_hud:
-        ensure_captcha_hud(page, anchor_sel, title="slider-captcha")
-        captcha_hud_update(
+        sidebar_create(page)
+        sidebar_update(
             page,
-            badge="slider-captcha",
-            title=f"尝试 {attempt}",
+            title=f"滑块 尝试 {attempt}",
             detail=args.mode,
             phase="thinking",
         )
@@ -382,7 +354,7 @@ def run_attempt(
         if not args.captcha_selector:
             logger.error("opencv mode requires --captcha-selector")
             if use_page_hud:
-                remove_captcha_hud(page)
+                sidebar_destroy(page)
             return False
         total_dx = compute_slide_distance_opencv(
             page,
@@ -398,7 +370,7 @@ def run_attempt(
         if total_dx is None:
             logger.error("opencv: could not estimate gap")
             if use_page_hud:
-                remove_captcha_hud(page)
+                sidebar_destroy(page)
             return False
     logger.info(
         "drag plan ready",
@@ -410,7 +382,7 @@ def run_attempt(
     if prog:
         prog.update(50, "生成拖动计划", detail=f"预计滑动距离 {total_dx:.1f}px，准备执行过冲修正轨迹", phase="executing")
     if use_page_hud:
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="拖动计划就绪",
             detail=f"dx={total_dx:.1f}px",
@@ -422,7 +394,7 @@ def run_attempt(
     if prog:
         prog.update(85, "等待验证结果", detail="轮询页面成功信号与状态变化", phase="analyzing")
     if use_page_hud:
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="校验中",
             detail=f"wait≤{args.success_wait_ms}ms",
@@ -430,16 +402,28 @@ def run_attempt(
         )
     ok = check_success(page, args.success_url_contains, args.success_selector, args.success_wait_ms)
     if not ok and args.debug_dir:
+        import json as _json
         os.makedirs(args.debug_dir, exist_ok=True)
         path = os.path.join(args.debug_dir, f"fail_page_{attempt}.png")
         page.screenshot(path=path)
         logger.info("saved failure screenshot", stage="verify_fail", action="save_debug_artifact", attempt=attempt, path=path)
+        summary = {
+            "attempt": attempt,
+            "mode": args.mode,
+            "drag_dx": float(total_dx) if total_dx else None,
+            "gliss_ratio": float(args.slide_ratio) if args.mode == "ratio" else None,
+            "success_url_contains": args.success_url_contains,
+            "success_selector": args.success_selector,
+        }
+        jp = os.path.join(args.debug_dir, f"fail_{attempt}.json")
+        with open(jp, "w", encoding="utf-8") as f:
+            _json.dump(summary, ensure_ascii=False, indent=2, default=str)
     if ok:
         logger.info("slider attempt succeeded", stage="verify_success", action="check_success", attempt=attempt)
     else:
         logger.warn("slider attempt did not pass verification", stage="verify_fail", action="check_success", attempt=attempt)
     if use_page_hud:
-        remove_captcha_hud(page)
+        sidebar_destroy(page)
     return ok
 
 
@@ -489,13 +473,15 @@ def main() -> None:
     parser.add_argument("--debug-dir", help="screenshots + video subdir when set")
     parser.add_argument("--no-window", action="store_true", help="Do not show OpenClaw progress / dashboard hooks")
     parser.add_argument(
-        "--no-page-hud",
+        "--visual",
         action="store_true",
-        help="Do not inject minimal page HUD (when progress reporter is on)",
+        default=False,
+        help="Show sidebar overlay with CV analysis previews (requires non-headless)",
     )
     args = parser.parse_args()
+    no_window = args.no_window or args.visual
     prog = (
-        get_skill_reporter("slider-captcha-solver", "Slider captcha", domain="captcha", no_window=args.no_window)
+        get_skill_reporter("slider-captcha-solver", "Slider captcha", domain="captcha", no_window=no_window)
         if get_skill_reporter
         else None
     )
@@ -517,7 +503,7 @@ def main() -> None:
 
     ctx_kwargs: dict = {
         "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "viewport": {"width": 1920, "height": 1080},
+        "viewport": {"width": 1280, "height": 800},
     }
     if args.state and os.path.isfile(args.state):
         ctx_kwargs["storage_state"] = args.state
@@ -534,6 +520,8 @@ def main() -> None:
         page = context.new_page()
         page.set_default_timeout(args.timeout)
         page.goto(args.url, wait_until="domcontentloaded", timeout=args.timeout)
+        if not args.headless:
+            bring_page_to_front(page, context)
         if prog:
             prog.update(25, "页面已加载", detail="开始检测滑块轨道与验证码区域", phase="thinking")
         logger.info("opened target page", stage="page_ready", action="goto", url=args.url)

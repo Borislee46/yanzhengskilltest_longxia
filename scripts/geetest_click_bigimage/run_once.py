@@ -12,21 +12,18 @@ from datetime import datetime, timezone
 from openclaw_core.skill_logger import SkillLogger
 
 from .browser import (
-    captcha_hud_log_append,
-    captcha_hud_update,
     clear_visual_overlays,
-    ensure_captcha_hud,
-    inject_fade_image_overlay,
-    inject_local_click_plan_overlay,
+    inject_click_plan_overlay,
     mouse_bezier_move_to,
-    remove_captcha_hud,
-    reposition_captcha_hud,
+    sidebar_create,
+    sidebar_update,
 )
 from .cv import bgr_from_png_bytes
 from .pipeline import CVPipelineFail, run_cv_pipeline
 
 SCHEMA_VERSION = 1
 SAMPLE_SUFFIXES = ("_big.png", "_tip.png", "_tip_arrows.png", "_icons.png")
+DIR8_SYMBOLS = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
 SUCCESS_STREAK_POLLS = 3
 CHALLENGE_HASH_POLL_MS = 700
 PANEL_POLL_MS = 120
@@ -36,8 +33,6 @@ POST_READY_SETTLE_MS = 180
 
 @dataclass(frozen=True)
 class RunOnceResult:
-    # run_once 不再只返回 True/False，而是把“结果”与“建议怎么重试”一起带回外层。
-    # 这样调用方才能区分：是同页再试、整页 reload，还是应该直接结束。
     ok: bool
     status: str
     retry_scope: str
@@ -57,7 +52,6 @@ def _plan_step_lines(
     match_modes,
     icons: list[dict],
 ) -> list[str]:
-    sym = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
     lines = []
     for i in range(len(arrow_dirs)):
         td = int(arrow_dirs[i])
@@ -67,7 +61,7 @@ def _plan_step_lines(
         pca_ang = float(icons[ii].get("pca_ang", 0.0))
         aniso = float(icons[ii].get("aniso", 1.0))
         lines.append(
-            f"{i + 1} tip{sym[td % 8]}→#{ii} {pca_ang:.0f}deg a{aniso:.2f} s{sc:.2f} {md}"
+            f"{i + 1} tip{DIR8_SYMBOLS[td % 8]}→#{ii} {pca_ang:.0f}deg a{aniso:.2f} s{sc:.2f} {md}"
         )
     return lines
 
@@ -212,9 +206,6 @@ def run_once(
         while time.monotonic() < deadline:
             ready = _element_ready_for_capture(args.big_item_selector) and _element_ready_for_capture(args.tip_selector)
             loading_visible = _loading_visible()
-            # 这里的目标不是“绝对等到 loading 消失”，而是“尽快拿到稳定可截图的题面”。
-            # 真实站点经常会出现 spinner 长时间挂着、但图已经能用了；如果继续硬等，
-            # 就会把整轮延迟白白拖长。所以这里允许在题面可用时提前 fallback。
             if ready and (not seen_loading or not loading_visible):
                 return True, (time.monotonic() - start) * 1000.0
             seen_loading = seen_loading or loading_visible
@@ -384,22 +375,19 @@ def run_once(
     def _visual_cb(img_bgr, step_name: str, is_tip: bool = False):
         if not getattr(args, "visual", False):
             return
-        sel = args.tip_selector if is_tip else args.big_item_selector
         phase = "analyzing" if is_tip else "thinking"
-        captcha_hud_update(
+        sidebar_update(
             page,
             title=step_name,
-            detail=("tip" if is_tip else "big") + " / cv",
+            preview_bgr=img_bgr,
+            detail="提示条 CV 分析" if is_tip else "大图 CV 分析",
+            log_line=step_name,
             phase=phase,
         )
-        captcha_hud_log_append(page, step_name)
-        inject_fade_image_overlay(page, sel, img_bgr, step_name, fade_ms=2200, prefer_hud=True)
-        page.wait_for_timeout(1200)
 
     def _cleanup_visual() -> None:
-        clear_visual_overlays(page)
         if getattr(args, "visual", False):
-            remove_captcha_hud(page)
+            clear_visual_overlays(page)
 
     def _finish(
         status: str,
@@ -415,11 +403,10 @@ def run_once(
         icons: list[dict] | None = None,
         notes: str = "",
     ) -> RunOnceResult:
-        # 所有出口都尽量收敛到这里，避免样本记录、overlay 清理、返回值语义三套逻辑
-        # 在不同 early return 分支里慢慢漂移，后面扩状态机会更好维护。
-        if use_sample and sample_dir and stem_work and date_str and time_str and hash8:
+        need_rec = (use_sample and sample_dir and stem_work) or (not ok and dbg and pfx)
+        if need_rec:
             rec = base_record(
-                failure_stage=None if ok else status,
+                failure_stage=None if (ok and use_sample) else status,
                 arrow_dirs=arrow_dirs or [],
                 pool_candidates=pool_candidates,
                 click_centers_big=click_centers_big,
@@ -430,18 +417,31 @@ def run_once(
                 tip_vector_mode=tip_vm,
             )
             rec["notes"] = notes
+        if use_sample and sample_dir and stem_work and date_str and time_str and hash8:
             if ok:
                 _finalize_sample_success_verify(sample_dir, stem_work, date_str, time_str, hash8, rec, args)
             else:
                 _finalize_sample_failure(sample_dir, stem_work, date_str, time_str, hash8, rec, args)
+        if not ok and dbg and pfx:
+            import json as _json
+            jp = f"{pfx}.json"
+            with open(jp, "w", encoding="utf-8") as f:
+                _json.dump(rec, ensure_ascii=False, indent=2, default=str)
+            if logger:
+                logger.info(
+                    "badcase saved",
+                    stage="verify_fail",
+                    action="save_badcase",
+                    status=status,
+                    prefix=pfx,
+                )
         _cleanup_visual()
         return RunOnceResult(ok=ok, status=status, retry_scope=retry_scope)
 
     if getattr(args, "visual", False):
-        ensure_captcha_hud(page, args.big_item_selector, title="geetest-click")
-        captcha_hud_update(
+        sidebar_create(page)
+        sidebar_update(
             page,
-            badge="geetest-click",
             title="CV 流水线",
             detail="tip / big / match",
             phase="thinking",
@@ -499,7 +499,24 @@ def run_once(
     match_scores = pr.match.match_scores
     match_icon_idx = pr.match.match_icon_idx
     match_modes = pr.match.match_modes
-    
+
+    if args.visual:
+        sidebar_update(
+            page,
+            title="CV 分析完成",
+            detail=f"提示={len(arrow_dirs)} 图标={len(icons)} 指派={len(centers)}",
+            phase="analyzing",
+        )
+        sidebar_update(page, log_line=f"tip dirs: {[f'{DIR8_SYMBOLS[d%8]}(d{d})' for d in arrow_dirs]}")
+        sidebar_update(page, log_line=f"icon pool: {len(icons)} (cap={icon_pool_max})")
+        for si, sc in enumerate(match_scores):
+            ii = match_icon_idx[si]
+            ic = icons[ii]
+            sidebar_update(
+                page,
+                log_line=f"#{si+1} [{sc:.2f}] icon#{ii} pca={ic['pca_ang']:.0f}° a={ic['aniso']:.2f}",
+            )
+
     if prog and pfx:
         icons_img = f"{pfx}_icons.png"
         if os.path.exists(icons_img):
@@ -586,16 +603,15 @@ def run_once(
         arrow_dirs, match_icon_idx, match_scores, match_modes, icons
     )
     if args.visual:
-        reposition_captcha_hud(page, args.big_item_selector)
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="点击计划就绪",
-            detail=f"{len(centers)} 步 | 局部高亮大图区域",
+            detail=f"{len(centers)} 步",
             phase="analyzing",
         )
         for line in step_lines:
-            captcha_hud_log_append(page, line)
-        inject_local_click_plan_overlay(
+            sidebar_update(page, log_line=line)
+        inject_click_plan_overlay(
             page,
             args.big_item_selector,
             centers,
@@ -623,7 +639,7 @@ def run_once(
             phase="executing",
         )
     if args.visual:
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="执行点击",
             detail=f"1/{len(centers)} …",
@@ -639,15 +655,14 @@ def run_once(
                 phase="executing",
             )
         if args.visual:
-            reposition_captcha_hud(page, args.big_item_selector)
-            captcha_hud_update(
+            sidebar_update(
                 page,
                 title=f"点击 {i + 1}/{len(centers)}",
                 detail=step_lines[i] if i < len(step_lines) else "",
+                log_line=f"click #{i+1} ({rx:.0f},{ry:.0f})",
                 phase="executing",
             )
-            captcha_hud_log_append(page, f"> click #{i + 1}")
-            inject_local_click_plan_overlay(
+            inject_click_plan_overlay(
                 page,
                 args.big_item_selector,
                 centers,
@@ -718,7 +733,7 @@ def run_once(
     except Exception:
         commit_ready = _commit_is_ready()
     if args.visual:
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="提交验证",
             detail="commit",
@@ -835,7 +850,7 @@ def run_once(
         action="poll_success_signal",
     )
     if args.visual:
-        captcha_hud_update(
+        sidebar_update(
             page,
             title="校验结果",
             detail=f"轮询 ≤{args.success_wait_ms}ms",
@@ -869,9 +884,6 @@ def run_once(
             last_hash_check = now
             current_hash = _current_challenge_hash()
             if current_hash and current_hash != challenge_hash:
-                # “验证失败后自动换新题”如果不单独识别，外层只能把它看成普通 timeout。
-                # 这里用题面 hash 变化来显式建模 new_challenge_spawned，
-                # 这样外层就能优先选择同页重试，而不是粗暴 reload。
                 logger.warn(
                     "captcha challenge changed during verify",
                     stage="verify_fail",
@@ -901,8 +913,8 @@ def run_once(
                     status="success",
                 )
                 if getattr(args, "visual", False):
-                    captcha_hud_update(
-                        page, title="验证成功", detail="streak ok", phase="complete"
+                    sidebar_update(
+                        page, title="验证成功", detail="streak ok", phase="done"
                     )
                 return _finish(
                     "success",

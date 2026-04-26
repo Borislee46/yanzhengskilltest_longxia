@@ -27,7 +27,7 @@ description: 验证码自动化参考实现。包含滑块拖动与 Geetest 大�
 ## 运行约定
 
 - 在仓库根执行
-- Python 使用 `.\.venv\Scripts\python.exe`
+- Python 使用 `C:\Users\jiapeng\.openclaw\workspace\.venv\Scripts\python.exe`
 - 仅用于用户明确授权的目标
 - 连续失败时不要硬重试，应尽快降级到 `human-login-gate`
 
@@ -104,7 +104,7 @@ playwright install chromium
 ### 滑块
 
 ```bash
-.\.venv\Scripts\python.exe skills\slider-captcha-solver\scripts\slider_solver.py ^
+C:\Users\jiapeng\.openclaw\workspace\.venv\Scripts\python.exe skills\slider-captcha-solver\scripts\slider_solver.py ^
   --url "https://demos.geetest.com/slide-en.html" ^
   --activate-selector ".geetest_radar_tip" ^
   --activate-wait-ms 2000 ^
@@ -120,7 +120,7 @@ playwright install chromium
 ### 大图顺序点击
 
 ```bash
-.\.venv\Scripts\python.exe skills\slider-captcha-solver\scripts\geetest_click_bigimage_test.py ^
+C:\Users\jiapeng\.openclaw\workspace\.venv\Scripts\python.exe skills\slider-captcha-solver\scripts\geetest_click_bigimage_test.py ^
   --url "https://demos.geetest.com/click-popup-en.html" ^
   --activate-selector ".geetest_radar_tip" ^
   --tip-selector ".geetest_tip_img" ^
