@@ -1,9 +1,69 @@
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
+*$py.class
+
+# Virtual environments
 .venv/
-.pytest_cache/
+venv/
+ENV/
+env/
+*venv*/
+
+# Distribution / packaging
+dist/
+build/
 *.egg-info/
+*.egg
 
-tests/
+# Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.tsbuildinfo
 
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+pip-log.txt
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
+
+# Coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.lcov
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Playwright
+playwright-report/
+test-results/
+
+# Tests
 tests/
