@@ -14,13 +14,16 @@ from geetest_click_bigimage.browser import (
 import geetest_click_bigimage.stdio  # noqa: F401  utf-8 stdio setup
 from playwright.sync_api import sync_playwright
 
-from openclaw_core.skill_logger import SkillLogger
-from openclaw_core.utils import get_skill_reporter
+from geetest_click_bigimage.logger import SkillLogger
+
+try:
+    from openclaw_core.utils import get_skill_reporter
+except ImportError:
+    get_skill_reporter = None
 
 
 def gap_x_from_bgr(
     page,
-    selector: str,
     bgr,
     prog=None,
     logger: SkillLogger | None = None,
@@ -126,7 +129,6 @@ def compute_slide_distance_opencv(
     import cv2
     import os
     import tempfile
-    import numpy as np
 
     bgr = get_element_image_bgr(page, captcha_selector, keep_alpha=False)
     if bgr is None:
@@ -207,7 +209,7 @@ def compute_slide_distance_opencv(
                 action="scan_contours",
             )
         gap_x = gap_x_from_bgr(
-            page, captcha_selector, bgr, prog=prog, logger=logger, page_hud=page_hud
+            page, bgr, prog=prog, logger=logger, page_hud=page_hud
         )
         
     if gap_x is None:
@@ -329,7 +331,6 @@ def run_attempt(
     if not track_box or not slider_box:
         logger.error("bounding_box unavailable")
         return False
-    anchor_sel = args.captcha_selector or args.track_selector
     if use_page_hud:
         sidebar_create(page)
         sidebar_update(
@@ -427,28 +428,6 @@ def run_attempt(
     return ok
 
 
-def run_slider_attempts_on_page(page, args, logger: SkillLogger, prog=None) -> bool:
-    if args.debug_dir and args.mode == "opencv" and args.captcha_selector:
-        cap = page.query_selector(args.captcha_selector)
-        if cap is not None:
-            pth = os.path.join(args.debug_dir, "captcha_before.png")
-            cap.screenshot(path=pth)
-    for a in range(1, args.attempts + 1):
-        if run_attempt(page, args, logger, a, prog=prog):
-            return True
-        if a < args.attempts:
-            logger.warn(
-                "reloading page for next slider attempt",
-                stage="attempt_retry",
-                action="reload",
-                attempt=a,
-                count=args.attempts,
-            )
-            page.wait_for_timeout(600)
-            page.reload(wait_until="domcontentloaded", timeout=args.timeout)
-    return False
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Slider captcha: Playwright drag with optional OpenCV gap estimate")
     parser.add_argument("--url", required=True)
@@ -471,7 +450,7 @@ def main() -> None:
     parser.add_argument("--success-selector")
     parser.add_argument("--success-wait-ms", type=int, default=8000)
     parser.add_argument("--debug-dir", help="screenshots + video subdir when set")
-    parser.add_argument("--no-window", action="store_true", help="Do not show OpenClaw progress / dashboard hooks")
+    parser.add_argument("--no-window", action="store_true", help="Do not show progress / dashboard hooks")
     parser.add_argument(
         "--visual",
         action="store_true",

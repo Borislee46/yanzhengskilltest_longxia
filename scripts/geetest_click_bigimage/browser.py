@@ -16,7 +16,6 @@ PHASE_COLORS = {
     "executing": ("#00ff55", "#006622"),
     "analyzing": ("#ffaa00", "#885500"),
     "done": ("#66ff99", "#00aa44"),
-    "complete": ("#66ff99", "#00aa44"),
     "error": ("#ff3333", "#880000"),
 }
 
@@ -30,7 +29,7 @@ def _bgr_to_data_uri(bgr) -> str:
     return f"data:image/png;base64,{b64_str}"
 
 
-def _ease_out_cubic(t: float) -> float:
+def ease_out_cubic(t: float) -> float:
     u = 1.0 - t
     return 1.0 - u * u * u
 
@@ -49,7 +48,7 @@ def mouse_bezier_move_to(
     my = (y0 + y1) * 0.5 + random.uniform(-j, j)
     for i in range(1, steps + 1):
         t = i / steps
-        u = _ease_out_cubic(t)
+        u = ease_out_cubic(t)
         ox = (1.0 - u) ** 2 * x0 + 2.0 * (1.0 - u) * u * mx + u * u * x1
         oy = (1.0 - u) ** 2 * y0 + 2.0 * (1.0 - u) * u * my + u * u * y1
         ox += random.gauss(0.0, 0.95)
@@ -88,10 +87,10 @@ def sidebar_create(page) -> None:
     payload = THEME
     page.evaluate(
         """(p) => {
-          const old = document.getElementById('openclaw_sidebar');
+          const old = document.getElementById('cv_sidebar');
           if (old) old.remove();
           const host = document.createElement('div');
-          host.id = 'openclaw_sidebar';
+          host.id = 'cv_sidebar';
           Object.assign(host.style, {
             position: 'fixed',
             right: '6px',
@@ -114,29 +113,29 @@ def sidebar_create(page) -> None:
             opacity: '0.92'
           });
           const strip = document.createElement('div');
-          strip.id = 'openclaw_sidebar_strip';
+          strip.id = 'cv_sidebar_strip';
           Object.assign(strip.style, {
             height: '3px', flexShrink: '0', background: '#00d4ff'
           });
           const title = document.createElement('div');
-          title.id = 'openclaw_sidebar_title';
+          title.id = 'cv_sidebar_title';
           Object.assign(title.style, {
             padding: '6px 8px 2px', color: p.accent, fontWeight: '700', fontSize: '11px'
           });
           const preview = document.createElement('img');
-          preview.id = 'openclaw_sidebar_preview';
+          preview.id = 'cv_sidebar_preview';
           Object.assign(preview.style, {
             display: 'none', width: '100%', maxHeight: '200px',
             objectFit: 'contain', padding: '4px 8px', boxSizing: 'border-box',
             transition: 'opacity 180ms ease'
           });
           const detail = document.createElement('div');
-          detail.id = 'openclaw_sidebar_detail';
+          detail.id = 'cv_sidebar_detail';
           Object.assign(detail.style, {
             padding: '2px 8px', color: p.fgDim, fontSize: '9px'
           });
           const log = document.createElement('pre');
-          log.id = 'openclaw_sidebar_log';
+          log.id = 'cv_sidebar_log';
           Object.assign(log.style, {
             margin: '0', padding: '4px 8px', flex: '1', minHeight: '24px',
             maxHeight: '110px', overflowY: 'auto', background: p.logBg,
@@ -181,18 +180,18 @@ def sidebar_update(
 
     page.evaluate(
         """(p) => {
-          const host = document.getElementById('openclaw_sidebar');
+          const host = document.getElementById('cv_sidebar');
           if (!host) return;
           if (p.title !== undefined) {
-            const el = document.getElementById('openclaw_sidebar_title');
+            const el = document.getElementById('cv_sidebar_title');
             if (el) el.textContent = p.title;
           }
           if (p.detail !== undefined) {
-            const el = document.getElementById('openclaw_sidebar_detail');
+            const el = document.getElementById('cv_sidebar_detail');
             if (el) el.textContent = p.detail;
           }
           if (p.preview_src !== undefined) {
-            const el = document.getElementById('openclaw_sidebar_preview');
+            const el = document.getElementById('cv_sidebar_preview');
             if (el) {
               if (!p.preview_src) {
                 el.style.display = 'none';
@@ -208,7 +207,7 @@ def sidebar_update(
             }
           }
           if (p.log_line !== undefined) {
-            const el = document.getElementById('openclaw_sidebar_log');
+            const el = document.getElementById('cv_sidebar_log');
             if (el) {
               const cur = el.textContent || '';
               const rows = cur ? cur.split('\\n').filter(Boolean) : [];
@@ -218,7 +217,7 @@ def sidebar_update(
             }
           }
           if (p.hi !== undefined) {
-            const el = document.getElementById('openclaw_sidebar_strip');
+            const el = document.getElementById('cv_sidebar_strip');
             if (el) el.style.background = 'linear-gradient(90deg,' + p.hi + ',' + p.lo + ')';
           }
         }""",
@@ -229,7 +228,7 @@ def sidebar_update(
 def sidebar_destroy(page) -> None:
     page.evaluate(
         """() => {
-          const el = document.getElementById('openclaw_sidebar');
+          const el = document.getElementById('cv_sidebar');
           if (el) el.remove();
         }"""
     )
@@ -260,13 +259,13 @@ def inject_click_plan_overlay(
         """(p) => {
           const el = document.querySelector(p.sel);
           if (!el) return;
-          const old = document.getElementById('openclaw_click_overlay');
+          const old = document.getElementById('cv_click_overlay');
           if (old) old.remove();
           const r = el.getBoundingClientRect();
           const toLX = (x) => (x / p.iw) * r.width;
           const toLY = (y) => (y / p.ih) * r.height;
           const host = document.createElement('div');
-          host.id = 'openclaw_click_overlay';
+          host.id = 'cv_click_overlay';
           Object.assign(host.style, {
             position: 'fixed', left: r.left + 'px', top: r.top + 'px',
             width: r.width + 'px', height: r.height + 'px',
@@ -321,7 +320,7 @@ def inject_click_plan_overlay(
             c.setAttribute('stroke', '#f8fafc');
             c.setAttribute('stroke-width', pulse ? '2.5' : '1.5');
             if (pulse) {
-              c.setAttribute('filter', 'url(#openclawGlow)');
+              c.setAttribute('filter', 'url(#cvGlow)');
             }
             svg.appendChild(c);
             const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -338,7 +337,7 @@ def inject_click_plan_overlay(
 
           const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
           const fil = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
-          fil.setAttribute('id', 'openclawGlow');
+          fil.setAttribute('id', 'cvGlow');
           fil.setAttribute('x', '-50%');
           fil.setAttribute('y', '-50%');
           fil.setAttribute('width', '200%');
@@ -360,7 +359,7 @@ def inject_click_plan_overlay(
 def remove_click_overlay(page) -> None:
     page.evaluate(
         """() => {
-          const el = document.getElementById('openclaw_click_overlay');
+          const el = document.getElementById('cv_click_overlay');
           if (el) el.remove();
         }"""
     )

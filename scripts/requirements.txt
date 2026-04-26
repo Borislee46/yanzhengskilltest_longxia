@@ -1,5 +1,0 @@
-playwright>=1.40
-numpy>=1.24
-opencv-python-headless>=4.8
-playwright-stealth>=1.0.6
-transparent-background

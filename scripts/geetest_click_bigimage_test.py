@@ -2,7 +2,7 @@ import argparse
 import sys
 
 import geetest_click_bigimage.stdio  # noqa: F401
-from openclaw_core.skill_logger import SkillLogger
+from geetest_click_bigimage.logger import SkillLogger
 from geetest_click_bigimage.browser import apply_page_stealth, bring_page_to_front
 from geetest_click_bigimage.run_once import run_once
 from playwright.sync_api import sync_playwright
@@ -37,7 +37,7 @@ def main() -> None:
         description="Geetest 大图顺序点击 demo：提示条 Otsu+轮廓方向(dir8)；大图 InSPyReNet 抠图与连通域，PCA 主轴角；"
         "匹配为提示角与图标角的线性分配最小角差（含 0/90° 全局偏置）。",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="若在 openclaw/workspace 目录下运行，脚本路径应为 "
+        epilog="脚本路径应为 "
         "skills\\slider-captcha-solver\\scripts\\geetest_click_bigimage_test.py，"
         "不要写成 workspace\\skills\\...（会多一层 workspace）。逻辑已拆至 scripts\\geetest_click_bigimage\\ 包内。",
     )
@@ -195,7 +195,7 @@ def main() -> None:
     parser.add_argument(
         "--no-window",
         action="store_true",
-        help="Do not show OpenClaw progress / dashboard hooks",
+        help="Do not show progress / dashboard hooks",
     )
     args = parser.parse_args(_normalize_headless_argv(sys.argv[1:]))
 

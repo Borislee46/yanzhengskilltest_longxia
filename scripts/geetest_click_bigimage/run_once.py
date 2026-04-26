@@ -4,12 +4,11 @@ import json
 import os
 import random
 import re
-import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from openclaw_core.skill_logger import SkillLogger
+from .logger import SkillLogger
 
 from .browser import (
     clear_visual_overlays,
