@@ -175,7 +175,7 @@
 在仓库根目录执行：
 
 ```text
-cd C:\Users\lijia\.openclaw\workspace
+cd C:\Users\%USERNAME%\.openclaw\workspace
 .\.venv\Scripts\python.exe skills\slider-captcha-solver\scripts\slider_solver.py --url "https://demos.geetest.com/slide-en.html" --activate-selector ".geetest_radar_tip" --activate-wait-ms 2000 --slider-selector ".geetest_slider_button" --track-selector ".geetest_slider_track" --captcha-selector ".geetest_canvas_bg" --piece-selector ".geetest_canvas_slice" --mode opencv --steps 32 --attempts 3 --captcha-timeout 25000 --success-selector ".geetest_success_radar_tip, .geetest_success, .geetest_success_box" --success-wait-ms 15000 --headless false --debug-dir "data\captcha_test\geetest_debug"
 ```
 
