@@ -366,7 +366,7 @@ JSON 里会保存：
 在仓库根目录执行：
 
 ```text
-cd C:\Users\lijia\.openclaw\workspace
+cd C:\Users\%USERNAME%\.openclaw\workspace
 .\.venv\Scripts\python.exe skills\slider-captcha-solver\scripts\geetest_click_bigimage_test.py --url "https://demos.geetest.com/click-popup-en.html" --activate-selector ".geetest_radar_tip" --activate-wait-ms 2500 --tip-selector ".geetest_tip_img" --big-item-selector ".geetest_big_item" --loading-selector ".geetest_item_loading" --commit-selector ".geetest_commit" --captcha-timeout 25000 --attempts 2 --success-wait-ms 12000 --headless false --jitter-px 6 --click-delay-min-ms 500 --click-delay-max-ms 1200 --tip-vector-mode hull_diameter
 ```
 
